@@ -1,0 +1,130 @@
+@startuml
+title Library Manager - class diagram
+skinparam classAttributeIconSize 0
+
+package domain {
+  abstract class LibraryItem {
+    - id : int
+    - title : String
+    - year : int
+    # LibraryItem(id : int, title : String, year : int)
+    + {abstract} getType() : ItemType
+    + {abstract} getLoanPeriodDays() : int
+    + {abstract} getDailyLateFee() : int
+    + {abstract} getDetail() : String
+    + {abstract} describeDetail() : String
+    + calculateLateFee(daysLate : int) : int
+    + compareTo(other : LibraryItem) : int
+  }
+  interface "Comparable<LibraryItem>" as Comparable
+  class Book {
+    - author : String
+  }
+  class Magazine {
+    + {static} MAX_LATE_FEE : int
+    - issueNumber : int
+    + calculateLateFee(daysLate : int) : int
+  }
+  class Dvd {
+    - durationMinutes : int
+  }
+  enum ItemType {
+    BOOK
+    MAGAZINE
+    DVD
+  }
+  class Member {
+    + {static} MAX_ACTIVE_LOANS : int
+    - id : int
+    - name : String
+    - email : String
+    + setEmail(email : String) : void
+  }
+  class Loan {
+    - loanDate : LocalDate
+    - dueDate : LocalDate
+    - returnDate : LocalDate
+    + isActive() : boolean
+    + isOverdue(today : LocalDate) : boolean
+    + daysLate(date : LocalDate) : int
+    + close(date : LocalDate) : int
+  }
+  class ItemFactory {
+    - nextId : int
+    + create(type, title, year, detail) : LibraryItem
+    + restore(type, id, title, year, detail) : LibraryItem
+  }
+}
+
+package service {
+  class LibraryService {
+    - items : List<LibraryItem>
+    - members : List<Member>
+    - loans : List<Loan>
+    + load() : void
+    + save() : void
+    + addItem(type, title, year, detail) : LibraryItem
+    + addMember(name, email) : Member
+    + borrow(memberId, itemId, date) : Loan
+    + returnItem(itemId, date) : int
+    + getItems(order : Comparator<LibraryItem>) : List<LibraryItem>
+    + searchByTitle(text) : List<LibraryItem>
+    + getActiveLoans() : List<Loan>
+  }
+}
+
+package persistence {
+  interface LibraryRepository {
+    + load() : LibraryData
+    + save(data : LibraryData) : void
+    + isEmpty() : boolean
+  }
+  class TextFileRepository
+  class LibraryData <<record>>
+}
+
+package ui {
+  class ConsoleMenu {
+    + run() : void
+  }
+}
+
+package exception {
+  class LibraryException
+  class ItemNotAvailableException
+  class LoanLimitExceededException
+}
+
+class App {
+  + {static} main(args : String[]) : void
+}
+
+Comparable <|.. LibraryItem
+LibraryItem <|-- Book
+LibraryItem <|-- Magazine
+LibraryItem <|-- Dvd
+LibraryItem ..> ItemType
+
+Loan "0..*" --> "1" LibraryItem : item
+Loan "0..3 active" --> "1" Member : member
+
+LibraryService "1" o-- "0..*" LibraryItem
+LibraryService "1" o-- "0..*" Member
+LibraryService "1" *-- "0..*" Loan
+LibraryService --> "1" ItemFactory
+LibraryService --> "1" LibraryRepository
+
+ItemFactory ..> Book : <<create>>
+ItemFactory ..> Magazine : <<create>>
+ItemFactory ..> Dvd : <<create>>
+
+LibraryRepository <|.. TextFileRepository
+TextFileRepository --> ItemFactory
+TextFileRepository ..> LibraryData
+
+ConsoleMenu --> "1" LibraryService
+App ..> ConsoleMenu
+
+LibraryException <|-- ItemNotAvailableException
+LibraryException <|-- LoanLimitExceededException
+@enduml
